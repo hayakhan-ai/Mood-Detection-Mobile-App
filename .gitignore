@@ -26,3 +26,6 @@ android/app/build/
 
 # VS Code
 .vscode/
+
+backend/
+flutter_app
