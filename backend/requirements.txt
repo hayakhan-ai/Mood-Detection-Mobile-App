@@ -1,0 +1,7 @@
+tensorflow ==2.16.1
+pickle
+pandas 
+flask
+numpy
+flask_cors
+tensorflow.keras
