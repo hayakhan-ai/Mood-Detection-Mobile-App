@@ -29,3 +29,5 @@ android/app/build/
 
 backend/
 flutter_app/
+
+backend/dataset/sentiment140/
