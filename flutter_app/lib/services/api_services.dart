@@ -1,43 +1,55 @@
 import 'dart:convert';
+
 import 'package:http/http.dart' as http;
 
-class ApiService {
-  static const String baseUrl = 'http://10.0.2.2:5000'; // Replace if needed
+class EmotionPrediction {
+  const EmotionPrediction({required this.emotion, required this.score, required this.alternatives});
 
-  static const List<String> sentimentLabels = ['Negative', 'Neutral', 'Positive'];
-  static const List<String> emotionLabels = ['Angry', 'Happy', 'Sad', 'Fearful', 'Surprised']; // Customize based on your model
+  final String emotion;
+  final double score;
+  final List<EmotionScore> alternatives;
 
-  static Future<String?> getSentiment(String text) async {
-    final url = Uri.parse('\$baseUrl/sentiment/predict');
-    final response = await http.post(
-      url,
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({'text': text}),
+  factory EmotionPrediction.fromJson(Map<String, dynamic> json) {
+    final alternatives = (json['alternatives'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(EmotionScore.fromJson)
+        .toList(growable: false);
+    return EmotionPrediction(
+      emotion: json['emotion'] as String,
+      score: (json['score'] as num).toDouble(),
+      alternatives: alternatives,
     );
-
-    if (response.statusCode == 200) {
-      final index = jsonDecode(response.body)['sentiment'];
-      return sentimentLabels[index];
-    } else {
-      print('Sentiment error: \${response.body}');
-      return null;
-    }
   }
+}
 
-  static Future<String?> getEmotion(String text) async {
-    final url = Uri.parse('\$baseUrl/emotion/predict');
-    final response = await http.post(
-      url,
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({'text': text}),
-    );
+class EmotionScore {
+  const EmotionScore({required this.emotion, required this.score});
 
-    if (response.statusCode == 200) {
-      final index = int.parse(jsonDecode(response.body)['emotion']);
-      return emotionLabels[index];
-    } else {
-      print('Emotion error: \${response.body}');
-      return null;
+  final String emotion;
+  final double score;
+
+  factory EmotionScore.fromJson(Map<String, dynamic> json) => EmotionScore(
+        emotion: json['emotion'] as String,
+        score: (json['score'] as num).toDouble(),
+      );
+}
+
+class ApiService {
+  // Android emulator loopback to the development machine.
+  static const String baseUrl = 'http://10.0.2.2:5000';
+
+  static Future<EmotionPrediction> getEmotion(String imagePath) async {
+    final request = http.MultipartRequest(
+      'POST',
+      Uri.parse('$baseUrl/emotion/predict'),
+    )..files.add(await http.MultipartFile.fromPath('image', imagePath));
+
+    final streamedResponse = await request.send().timeout(const Duration(seconds: 60));
+    final response = await http.Response.fromStream(streamedResponse);
+    final body = jsonDecode(response.body) as Map<String, dynamic>;
+    if (response.statusCode != 200) {
+      throw Exception(body['error'] ?? 'Emotion request failed.');
     }
+    return EmotionPrediction.fromJson(body);
   }
 }
